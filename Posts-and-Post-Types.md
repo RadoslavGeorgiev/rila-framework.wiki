@@ -1,4 +1,6 @@
-In the framework, the only class that exists for posts is [Rila\Post_Type](https://github.com/RadoslavGeorgiev/rila-framework/blob/master/classes/class-post-type.php). It extends the basic [Rila\Item](https://github.com/RadoslavGeorgiev/rila-framework/blob/master/classes/abstract-class-item.php) class, which means that data mapping, translations and automatic meta data setup are already existing for it.
+In order to gain access to the functionality of the framework, you need to use the appropriate class wrappers for each possible type of data.
+
+For posts, pages and custom post types the wrapper class that you need to use is [Rila\Post_Type](https://github.com/RadoslavGeorgiev/rila-framework/blob/master/classes/class-post-type.php). It extends the basic [Rila\Item](https://github.com/RadoslavGeorgiev/rila-framework/blob/master/classes/abstract-class-item.php) class, which means that posts can make use of data mapping, translations, automatic meta-data setup and more.
 
 __In this article:__
 
@@ -15,10 +17,7 @@ __In this article:__
 11. [Registration of custom post types and fields](#registration-of-custom-post-types-and-fields)
 
 ## Creating a post object
-Although `Post_Type` can be instantiated, this should be only done by the framework. In your code, you should use one of the following ways:
-
-1. The static [`factory`](https://github.com/RadoslavGeorgiev/rila-framework/blob/master/classes/class-post-type.php#L40) method of the class, `Rila\Post_Type::factory()`
-2. The `rila_post` function, which is a shortcut to the factory method.
+You can create a new instance of a post by using the static method called [`factory`](https://github.com/RadoslavGeorgiev/rila-framework/blob/master/classes/class-post-type.php#L40) of the `Post_Type` class like this: `Rila\Post_Type::factory()`. You can also use the  `rila_post` function, which is a shortcut to the factory method.
 
 A short example:
 
@@ -63,7 +62,7 @@ Here you can see which properties are available (through translation) and which 
 |----------|-------------------|-------------------------------------------------------------------------------------------|
 | id       | ID                | (none)                                                                                    |
 | title    | post_title        | `the_title` filter                                                                        |
-| content  | post_content      | `the_content` filter                                                                      |
+| type     | post_type         | (none)                                                                                    |
 | date     | post_date         | [Date](https://github.com/RadoslavGeorgiev/rila-framework/wiki/Dates)                     |
 | image    | _thumbnail_id     | [Image](https://github.com/RadoslavGeorgiev/rila-framework/wiki/Images)                   |
 | status   | post_status       | (none)                                                                                    |
@@ -74,7 +73,7 @@ Here you can see which properties are available (through translation) and which 
 
 Please note, that mapping and dictionaries are independent, which means that no matter if you access `user` or `post_author`, you will always receive an `User` object.
 
-Let's take a look at a few examples to see why all of this is useful:
+We will take a look at a few examples to see why all of this is useful. Please keep in mind that even though the examples below are written using PHP, you can use `{{ post.property }}` within Twig and achieve the same result.
 
 ### Example 1: A simple shortcut to the title
 
@@ -86,8 +85,8 @@ Normal way:
 
 Rila Framework:
 
-```twig
-{{ post.title }}
+```php
+<?php echo $post->title ?>
 ```
 
 As in previous examples, the simple `title` property does all that's needed.
@@ -102,15 +101,15 @@ Normal way:
 
 Rila Framework:
 
-```twig
-{{ post.image }}
+```php
+<?php echo $post->image ?>
 ```
 
 Normally, the `_thumbnail_id` meta value holds an ID, but `post.image` is an actual `Image` object, which can be echoed or manipulated further. You can read more about this on the [Images](https://github.com/RadoslavGeorgiev/rila-framework/wiki/Images) page.
 
 ### Example 3: Chaining and relationships
 
-PHP way:
+The normal way:
 
 ```php
 $user  = get_user_by( 'id', $post->post_author );
@@ -127,18 +126,18 @@ if( ! empty( $posts ) ) {
 }
 ```
 
-Rila Framework:
+The Rila way:
 
-```twig
-{% if post.user.posts %}
+```php
+<?php if( $post->user->posts ): ?>
 	<h3>Posts from the same author:</h3>
 
 	<ul>
-	{% for p in post.user.posts.paginate( 5 ) %}
-		<li>{{ p }}</li>
-	{% endfor %}
+	<?php foreach( $post->user->posts->paginate( 5 ) as $p ): ?>
+		<li><?php echo $p ?></li>
+	<?php endforeach ?>
 	</ul>
-{% endif %}
+<?php endif; ?>
 ```
 
 This example showcases how many of the relational properties are actual objects, which you can directly use and/or modify. In this case we're using the `user` property, which returns an actual [`Rila\User`](https://github.com/RadoslavGeorgiev/rila-framework/wiki/Users) object.
@@ -166,6 +165,28 @@ This works for custom taxonomies too. For both properties though, some string tr
 2. Dashes become underscores. This means we'll be using `event_category` as our singular property.
 3. For the plural property, if the name ends in an "y" character, it's replaced with "ies". Otherwise a "s" character is appended at the end of the name. So in our case, we can use `event_categories`.
 
+Example:
+
+```php
+<!-- A singular term -->
+<?php if( $post->category ): ?>
+<p>Belongs to <a href="<?php echo $post->category->url ?>"><?php echo $post->category->title ?></a></p>
+<?php else: ?>
+<p>There is no category assigned to this post.</p>
+<?php endif ?>
+
+<!-- Multiple terms -->
+<?php if( $post->categories ): ?>
+	<ul>
+		<?php foreach( $post->categories as $category ): ?>
+		<li><?php echo $category ?></li>
+		<?php endforeach ?>
+	</ul>
+<?php else: ?>
+<p>There are no categories assigned to this post.</p>
+<?php endif ?>
+```
+
 ## Property overloading, additional mapping and dictionaries
 For both built-in types (like Page and Post) and custom post types, you should define your own classes in your theme. This way you can customize the framework and stick to it's idea of having separate models, views and controllers.
 
@@ -191,8 +212,6 @@ class Event extends Post_Type {
 	}
 }
 ```
-
-If you have defined `RILA_POST_TYPE_PREFIX`, it will be replaced within the post type, so that the `dw-event` post type will use the `Event` class.
 
 You can read the [Data mapping and dictionaries](https://github.com/RadoslavGeorgiev/rila-framework/wiki/Data-mapping-and-dictionaries) article to see how to use the `translate` and `map` functions.
 
